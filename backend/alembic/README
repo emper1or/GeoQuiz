@@ -1,0 +1,3 @@
+Alembic migrations for GeoQuiz. Run from `backend/`:
+alembic revision --autogenerate -m "message"
+alembic upgrade head
