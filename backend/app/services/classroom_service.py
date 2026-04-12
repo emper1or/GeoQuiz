@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.security import get_password_hash
 from app.models.classroom import Classroom, StudentAccount
 from app.models.user import User
+from app.schemas.classroom import StudentAccountWithCredentials
 
 
 def generate_login(
@@ -119,7 +120,8 @@ def create_student_accounts(
     students_data: list of {"first_name": str, "last_name": str, "middle_name": str|None}
     Returns list of accounts with plain-text passwords (only shown once).
     """
-    created = []
+    created: list[tuple[StudentAccount, str]] = []
+    used_logins: set[str] = set()
 
     for data in students_data:
         # Generate login and password
@@ -132,15 +134,23 @@ def create_student_accounts(
         # Ensure unique login
         login = base_login
         counter = 1
-        while _login_exists(db, login):
+        while login in used_logins or _login_exists(db, login):
             login = f"{base_login}{counter}"
             counter += 1
 
         password = generate_password()
         password_hash = get_password_hash(password)
+        student_user = _create_student_user(
+            db=db,
+            login=login,
+            password_hash=password_hash,
+            first_name=data["first_name"],
+            last_name=data["last_name"],
+        )
 
         account = StudentAccount(
             classroom_id=classroom.id,
+            user_id=student_user.id,
             login=login,
             password_hash=password_hash,
             first_name=data["first_name"],
@@ -148,13 +158,14 @@ def create_student_accounts(
             middle_name=data.get("middle_name"),
         )
         db.add(account)
-        created.append(account)
+        created.append((account, password))
+        used_logins.add(login)
 
     db.commit()
 
     # Refresh and return with plain passwords
     result = []
-    for account in created:
+    for account, password in created:
         db.refresh(account)
         result.append(
             StudentAccountWithCredentials(
@@ -178,7 +189,10 @@ def get_student_by_login(
     login: str,
 ) -> StudentAccount | None:
     stmt = select(StudentAccount).where(StudentAccount.login == login)
-    return db.execute(stmt).scalar_one_or_none()
+    account = db.execute(stmt).scalar_one_or_none()
+    if account:
+        ensure_student_user(db, account)
+    return account
 
 
 def get_student_accounts(
@@ -207,9 +221,65 @@ def deactivate_student(
     return student
 
 
+def ensure_student_user(db: Session, account: StudentAccount) -> User:
+    if account.user_id:
+        user = db.get(User, account.user_id)
+        if user:
+            return user
+
+    user = _create_student_user(
+        db=db,
+        login=account.login,
+        password_hash=account.password_hash,
+        first_name=account.first_name,
+        last_name=account.last_name,
+    )
+    account.user_id = user.id
+    db.add(account)
+    db.commit()
+    db.refresh(account)
+    return user
+
+
 def _login_exists(db: Session, login: str) -> bool:
     stmt = select(StudentAccount.id).where(StudentAccount.login == login)
     return db.execute(stmt).scalar_one_or_none() is not None
+
+
+def _student_email_exists(db: Session, email: str) -> bool:
+    stmt = select(User.id).where(User.email == email)
+    return db.execute(stmt).scalar_one_or_none() is not None
+
+
+def _build_student_email(login: str) -> str:
+    return f"{login}@student.local"
+
+
+def _create_student_user(
+    db: Session,
+    login: str,
+    password_hash: str,
+    first_name: str,
+    last_name: str,
+) -> User:
+    base_email = _build_student_email(login)
+    email = base_email
+    counter = 1
+    while _student_email_exists(db, email):
+        email = f"{login}{counter}@student.local"
+        counter += 1
+
+    user = User(
+        email=email,
+        password_hash=password_hash,
+        role="student",
+        first_name=first_name,
+        last_name=last_name,
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+    return user
 
 
 # Transliteration map for Russian characters

@@ -52,14 +52,21 @@ def list_classrooms(
     teacher: User = Depends(get_current_teacher),
 ) -> list[ClassroomOut]:
     classrooms = classroom_service.list_teacher_classrooms(db, teacher)
-    result = []
+    result: list[ClassroomOut] = []
     for c in classrooms:
-        out = ClassroomOut.model_validate(c)
         stmt = select(sa_func.count(StudentAccount.id)).where(
             StudentAccount.classroom_id == c.id
         )
-        out.student_count = db.execute(stmt).scalar() or 0
-        result.append(out)
+        result.append(
+            ClassroomOut(
+                id=c.id,
+                teacher_id=c.teacher_id,
+                name=c.name,
+                description=c.description,
+                student_count=db.execute(stmt).scalar() or 0,
+                created_at=c.created_at,
+            )
+        )
     return result
 
 
@@ -191,6 +198,9 @@ def regenerate_student_password(
 
     new_password = classroom_service.generate_password()
     student.password_hash = get_password_hash(new_password)
+    student_user = classroom_service.ensure_student_user(db, student)
+    student_user.password_hash = student.password_hash
+    db.add(student_user)
     db.add(student)
     db.commit()
     db.refresh(student)
@@ -230,10 +240,11 @@ def student_login(
             detail="Invalid login or password",
         )
 
+    student_user = classroom_service.ensure_student_user(db, student)
     classroom = db.get(Classroom, student.classroom_id)
 
-    access_token = create_access_token(str(student.id))
-    refresh_token = create_refresh_token(str(student.id))
+    access_token = create_access_token(str(student_user.id))
+    refresh_token = create_refresh_token(str(student_user.id))
 
     return StudentLoginResponse(
         access_token=access_token,

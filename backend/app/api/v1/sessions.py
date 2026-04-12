@@ -18,6 +18,7 @@ from app.core.dependencies import get_current_teacher, get_current_user
 from app.core.websocket import manager
 from app.models.session import Session, SessionStudent
 from app.models.user import User
+from app.schemas.quiz import QuizDetail
 from app.schemas.session import (
     SessionCreate,
     SessionDetail,
@@ -120,6 +121,40 @@ def get_session_info(
     detail = SessionDetail.model_validate(session)
     detail.student_count = len(students)
     return detail
+
+
+@router.get("/{session_id}/quiz", response_model=QuizDetail)
+def get_session_quiz(
+    session_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> QuizDetail:
+    session = session_service.get_session(db, session_id)
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+
+    if user.role == "teacher":
+        if session.teacher_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not allowed to access this session",
+            )
+    else:
+        stmt = select(SessionStudent).where(
+            SessionStudent.session_id == session_id,
+            SessionStudent.user_id == user.id,
+        )
+        student_entry = db.execute(stmt).scalar_one_or_none()
+        if not student_entry:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not a participant in this session",
+            )
+
+    return QuizDetail.model_validate(session.quiz)
 
 
 @router.post("/{session_id}/start", response_model=SessionOut)
