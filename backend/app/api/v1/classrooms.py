@@ -22,6 +22,7 @@ from app.schemas.classroom import (
     ClassroomDetail,
     ClassroomOut,
     StudentAccountOut,
+    StudentAccountUpdate,
     StudentAccountWithCredentials,
     StudentLoginRequest,
     StudentLoginResponse,
@@ -165,6 +166,66 @@ def list_students(
 
     students = classroom_service.get_student_accounts(db, classroom_id)
     return [StudentAccountOut.model_validate(s) for s in students]
+
+
+@router.put("/{classroom_id}/students/{student_id}", response_model=StudentAccountOut)
+def update_student(
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
+    data: StudentAccountUpdate,
+    db: Session = Depends(get_db),
+    teacher: User = Depends(get_current_teacher),
+) -> StudentAccountOut:
+    classroom = classroom_service.get_classroom(db, classroom_id, teacher.id)
+    if not classroom:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Classroom not found",
+        )
+
+    student = classroom_service.get_student_account(db, classroom_id, student_id)
+    if not student:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student account not found",
+        )
+
+    student = classroom_service.update_student_account(
+        db,
+        student,
+        first_name=data.first_name,
+        last_name=data.last_name,
+        middle_name=data.middle_name,
+        is_active=data.is_active,
+    )
+    return StudentAccountOut.model_validate(student)
+
+
+@router.delete(
+    "/{classroom_id}/students/{student_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_student(
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    teacher: User = Depends(get_current_teacher),
+) -> None:
+    classroom = classroom_service.get_classroom(db, classroom_id, teacher.id)
+    if not classroom:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Classroom not found",
+        )
+
+    student = classroom_service.get_student_account(db, classroom_id, student_id)
+    if not student:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student account not found",
+        )
+
+    classroom_service.delete_student_account(db, student)
 
 
 @router.post(

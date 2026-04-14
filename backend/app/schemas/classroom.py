@@ -40,6 +40,13 @@ class StudentAccountCreate(BaseModel):
     middle_name: str | None = None
 
 
+class StudentAccountUpdate(BaseModel):
+    first_name: str
+    last_name: str
+    middle_name: str | None = None
+    is_active: bool = True
+
+
 class StudentAccountWithCredentials(BaseModel):
     id: uuid.UUID
     classroom_id: uuid.UUID

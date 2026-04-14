@@ -207,6 +207,55 @@ def get_student_accounts(
     return list(db.execute(stmt).scalars().all())
 
 
+def get_student_account(
+    db: Session,
+    classroom_id: uuid.UUID,
+    student_id: uuid.UUID,
+) -> StudentAccount | None:
+    stmt = select(StudentAccount).where(
+        StudentAccount.id == student_id,
+        StudentAccount.classroom_id == classroom_id,
+    )
+    return db.execute(stmt).scalar_one_or_none()
+
+
+def update_student_account(
+    db: Session,
+    student: StudentAccount,
+    *,
+    first_name: str,
+    last_name: str,
+    middle_name: str | None,
+    is_active: bool,
+) -> StudentAccount:
+    student.first_name = first_name
+    student.last_name = last_name
+    student.middle_name = middle_name
+    student.is_active = is_active
+
+    user = ensure_student_user(db, student)
+    user.first_name = first_name
+    user.last_name = last_name
+    user.is_active = is_active
+
+    db.add(user)
+    db.add(student)
+    db.commit()
+    db.refresh(student)
+    return student
+
+
+def delete_student_account(
+    db: Session,
+    student: StudentAccount,
+) -> None:
+    user = db.get(User, student.user_id) if student.user_id else None
+    db.delete(student)
+    if user:
+        db.delete(user)
+    db.commit()
+
+
 def deactivate_student(
     db: Session,
     student_id: uuid.UUID,
