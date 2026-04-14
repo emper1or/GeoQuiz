@@ -56,7 +56,7 @@ class Answer(Base):
     student: Mapped["User"] = relationship("User")
     quiz_object: Mapped["QuizObject"] = relationship("QuizObject")
 
-    def calculate_correctness(self, error_radius_km: float) -> None:
+    def calculate_correctness(self) -> None:
         """Calculate distance and correctness based on target object."""
         self.distance_km = haversine_distance_km(
             self.latitude,
@@ -64,7 +64,7 @@ class Answer(Base):
             self.quiz_object.latitude,
             self.quiz_object.longitude,
         )
-        self.is_correct = self.distance_km <= error_radius_km
+        self.is_correct = self.distance_km <= self.quiz_object.error_radius_km
 
 
 # Import for type hints (avoid circular import)

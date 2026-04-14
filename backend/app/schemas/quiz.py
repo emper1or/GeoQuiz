@@ -8,6 +8,7 @@ class QuizObjectIn(BaseModel):
     name: str = Field(max_length=255)
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
+    error_radius_km: float = Field(default=50.0, ge=0)
     order_index: int = Field(default=0, ge=0)
 
 
@@ -38,6 +39,7 @@ class QuizObjectOut(BaseModel):
     name: str
     latitude: float
     longitude: float
+    error_radius_km: float
     order_index: int
     created_at: datetime
 

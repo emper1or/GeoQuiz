@@ -16,6 +16,7 @@ def _apply_objects(quiz: Quiz, items: list[QuizObjectIn]) -> None:
                 name=item.name,
                 latitude=item.latitude,
                 longitude=item.longitude,
+                error_radius_km=item.error_radius_km,
                 order_index=item.order_index,
             )
         )
@@ -67,7 +68,9 @@ def get_quiz(db: Session, teacher: User, quiz_id: uuid.UUID) -> Quiz | None:
     ).first()
 
 
-def update_quiz(db: Session, teacher: User, quiz_id: uuid.UUID, data: QuizUpdate) -> Quiz | None:
+def update_quiz(
+    db: Session, teacher: User, quiz_id: uuid.UUID, data: QuizUpdate
+) -> Quiz | None:
     quiz = get_quiz(db, teacher, quiz_id)
     if not quiz:
         return None

@@ -68,9 +68,8 @@ def submit_answer(
         quiz_object=quiz_obj,
     )
 
-    # Calculate correctness
-    quiz = session.quiz
-    answer.calculate_correctness(quiz.error_radius_km)
+    # Calculate correctness (uses quiz_object.error_radius_km)
+    answer.calculate_correctness()
 
     db.add(answer)
     db.commit()
