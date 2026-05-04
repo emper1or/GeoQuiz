@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.session import Session, SessionStudent
 from app.models.user import User
+from app.services.crm_service import sync_session_to_espocrm
 
 
 def create_session(
@@ -27,6 +28,7 @@ def create_session(
     db.add(session)
     db.commit()
     db.refresh(session)
+    sync_session_to_espocrm(session)
     return session
 
 
@@ -72,6 +74,7 @@ def start_session(
     db.add(session)
     db.commit()
     db.refresh(session)
+    sync_session_to_espocrm(session)
     return session
 
 
@@ -90,6 +93,7 @@ def end_session(
     db.add(session)
     db.commit()
     db.refresh(session)
+    sync_session_to_espocrm(session)
     return session
 
 

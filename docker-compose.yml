@@ -27,6 +27,70 @@ services:
       timeout: 3s
       retries: 10
 
+  espocrm-db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${ESPOCRM_DATABASE_ROOT_PASSWORD:-espocrm-root}
+      MARIADB_DATABASE: ${ESPOCRM_DATABASE_NAME:-espocrm}
+      MARIADB_USER: ${ESPOCRM_DATABASE_USER:-espocrm}
+      MARIADB_PASSWORD: ${ESPOCRM_DATABASE_PASSWORD:-espocrm}
+    volumes:
+      - espocrm-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 20s
+      start_period: 10s
+      timeout: 10s
+      retries: 5
+
+  espocrm:
+    image: espocrm/espocrm
+    restart: unless-stopped
+    environment:
+      ESPOCRM_DATABASE_PLATFORM: Mysql
+      ESPOCRM_DATABASE_HOST: espocrm-db
+      ESPOCRM_DATABASE_NAME: ${ESPOCRM_DATABASE_NAME:-espocrm}
+      ESPOCRM_DATABASE_USER: ${ESPOCRM_DATABASE_USER:-espocrm}
+      ESPOCRM_DATABASE_PASSWORD: ${ESPOCRM_DATABASE_PASSWORD:-espocrm}
+      ESPOCRM_ADMIN_USERNAME: ${ESPOCRM_ADMIN_USERNAME:-admin}
+      ESPOCRM_ADMIN_PASSWORD: ${ESPOCRM_ADMIN_PASSWORD:-password}
+      ESPOCRM_SITE_URL: ${ESPOCRM_SITE_URL:-http://localhost:8080}
+    volumes:
+      - espocrm:/var/www/html
+    depends_on:
+      espocrm-db:
+        condition: service_healthy
+    ports:
+      - "${ESPOCRM_HTTP_PORT:-8080}:80"
+
+  espocrm-daemon:
+    image: espocrm/espocrm
+    restart: unless-stopped
+    volumes:
+      - espocrm:/var/www/html
+    depends_on:
+      espocrm-db:
+        condition: service_healthy
+    entrypoint: docker-daemon.sh
+
+  espocrm-websocket:
+    image: espocrm/espocrm
+    restart: unless-stopped
+    environment:
+      ESPOCRM_CONFIG_USE_WEB_SOCKET: "true"
+      ESPOCRM_CONFIG_WEB_SOCKET_URL: ${ESPOCRM_WEB_SOCKET_URL:-ws://localhost:8081}
+      ESPOCRM_CONFIG_WEB_SOCKET_ZERO_M_Q_SUBSCRIBER_DSN: "tcp://*:7777"
+      ESPOCRM_CONFIG_WEB_SOCKET_ZERO_M_Q_SUBMISSION_DSN: "tcp://espocrm-websocket:7777"
+    volumes:
+      - espocrm:/var/www/html
+    depends_on:
+      espocrm-db:
+        condition: service_healthy
+    entrypoint: docker-websocket.sh
+    ports:
+      - "${ESPOCRM_WEBSOCKET_PORT:-8081}:8080"
+
   backend:
     build:
       context: ./backend
@@ -36,11 +100,23 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost,http://127.0.0.1}
+      ESPOCRM_ENABLED: ${ESPOCRM_ENABLED:-false}
+      ESPOCRM_BASE_URL: ${ESPOCRM_BASE_URL:-http://espocrm}
+      ESPOCRM_API_KEY: ${ESPOCRM_API_KEY:-}
+      ESPOCRM_SESSION_ENTITY_TYPE: ${ESPOCRM_SESSION_ENTITY_TYPE:-Session}
+      ESPOCRM_FIELD_QUIZ_ID: ${ESPOCRM_FIELD_QUIZ_ID:-quiz_id}
+      ESPOCRM_FIELD_TEACHER_ID: ${ESPOCRM_FIELD_TEACHER_ID:-teacher_id}
+      ESPOCRM_FIELD_CODE: ${ESPOCRM_FIELD_CODE:-code}
+      ESPOCRM_FIELD_STATUS: ${ESPOCRM_FIELD_STATUS:-status}
+      ESPOCRM_FIELD_STARTED_AT: ${ESPOCRM_FIELD_STARTED_AT:-started_at}
+      ESPOCRM_FIELD_ENDED_AT: ${ESPOCRM_FIELD_ENDED_AT:-ended_at}
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+      espocrm:
+        condition: service_started
     expose:
       - "8000"
 
@@ -70,3 +146,5 @@ services:
 
 volumes:
   pgdata:
+  espocrm-db:
+  espocrm:

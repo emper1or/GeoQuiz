@@ -3,6 +3,7 @@
 Educational platform for geography teachers: interactive map-based quizzes with real-time sessions.
 
 Stack: Next.js 14 (frontend), FastAPI (backend), PostgreSQL, Redis, Nginx (Docker).
+EspoCRM is included as a separate Docker Compose service backed by MariaDB.
 
 See [docs/architecture.md](docs/architecture.md) and [docs/roadmap.md](docs/roadmap.md).
 
@@ -29,6 +30,14 @@ Important keys (see [.env.example](.env.example) for the full list):
 | `SECRET_KEY` | Application secret (generate a strong value for any shared environment) |
 | `CORS_ORIGINS` | Comma-separated browser origins allowed by the API |
 | `NEXT_PUBLIC_API_URL` | Public API base **including** `/api/v1` (e.g. `http://localhost:8000/api/v1` locally, `http://localhost/api/v1` behind Nginx in Compose) |
+| `ESPOCRM_HTTP_PORT` | Host port for EspoCRM web UI, default `8080` |
+| `ESPOCRM_DATABASE_*` | MariaDB credentials used only by EspoCRM |
+| `ESPOCRM_ADMIN_*` | Initial EspoCRM admin credentials for the first install |
+| `ESPOCRM_SITE_URL` | Public EspoCRM URL, e.g. `http://localhost:8080` |
+| `ESPOCRM_ENABLED` | Enables backend-to-EspoCRM session sync when set to `true` |
+| `ESPOCRM_API_KEY` | API key of an EspoCRM API User with access to the session entity |
+| `ESPOCRM_SESSION_ENTITY_TYPE` | EspoCRM entity type used for sessions, default `Session` |
+| `ESPOCRM_FIELD_*` | CRM field names used by the session mapper |
 
 Compose reads the same `.env` file when present (variables are interpolated in [docker-compose.yml](docker-compose.yml)).
 
@@ -116,6 +125,10 @@ make docker-up
 ```
 
 Entry through Nginx: http://localhost (port `HTTP_PORT`, default 80). API is proxied at `/api/...` (for example `/api/v1/health`).
+
+EspoCRM starts with the same Compose stack and is available at http://localhost:8080 by default (`ESPOCRM_HTTP_PORT`). It uses its own MariaDB container and volumes, so it does not share the GeoQuiz PostgreSQL database. Use the values from `ESPOCRM_ADMIN_USERNAME` and `ESPOCRM_ADMIN_PASSWORD` for the initial login.
+
+To sync GeoQuiz sessions into EspoCRM, create an EspoCRM API User with API Key authentication and access to the session entity. Then set `ESPOCRM_API_KEY`, set `ESPOCRM_ENABLED=true`, and make sure `ESPOCRM_SESSION_ENTITY_TYPE` and `ESPOCRM_FIELD_*` match the entity and field names from Administration > Entity Manager. The backend maps sessions to CRM fields as: `quiz_id`, `teacher_id`, `code`, `status`, `started_at`, `ended_at`.
 
 Validate the compose file without building images:
 

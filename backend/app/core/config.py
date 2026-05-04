@@ -32,6 +32,17 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
+    espocrm_enabled: bool = False
+    espocrm_base_url: str = "http://localhost:8080"
+    espocrm_api_key: str = ""
+    espocrm_session_entity_type: str = "Session"
+    espocrm_field_quiz_id: str = "quiz_id"
+    espocrm_field_teacher_id: str = "teacher_id"
+    espocrm_field_code: str = "code"
+    espocrm_field_status: str = "status"
+    espocrm_field_started_at: str = "started_at"
+    espocrm_field_ended_at: str = "ended_at"
+
 
 @lru_cache
 def get_settings() -> Settings:
